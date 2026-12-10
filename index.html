@@ -233,7 +233,7 @@
     maxZoom: 19
   }).addTo(map);
 
-  let points = [];
+  let points = JSON.parse(localStorage.getItem('gpsPoints') || '[]');
   let temporaryMarker = null;
   let selectedCoordinates = null;
   let markers = [];
@@ -326,6 +326,7 @@
   }
 
   function renderPoints() {
+    localStorage.setItem('gpsPoints', JSON.stringify(points));
     markers.forEach(marker => map.removeLayer(marker));
     markers = [];
 
@@ -488,6 +489,7 @@
 
     reader.readAsText(file);
   }
+  renderPoints();
 </script>
 
 </body>
