@@ -149,9 +149,6 @@
 
     <div class="buttons">
       <button onclick="getGPS()">📍 Ma position GPS</button>
-      <button class="secondary" onclick="map.setView([16.032, -16.510], 14)">
-        Saint-Louis
-      </button>
       <button class="secondary" onclick="exportGeoJSON()">
         Exporter GeoJSON
       </button>
@@ -229,7 +226,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script>
-  const map = L.map('map').setView([16.032, -16.510], 13);
+  const map = L.map('map').setView([0, 0], 2);
 
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; OpenStreetMap contributors',
