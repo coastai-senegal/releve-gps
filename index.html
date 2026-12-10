@@ -1,0 +1,497 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Relevé de points GPS</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f1f5f9;
+      color: #183044;
+    }
+
+    header {
+      background: #063b50;
+      color: white;
+      padding: 22px;
+      text-align: center;
+    }
+
+    header h1 { margin: 0 0 8px; }
+    header p { margin: 0; }
+
+    main {
+      max-width: 1200px;
+      margin: auto;
+      padding: 18px;
+    }
+
+    .panel {
+      background: white;
+      padding: 16px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px #00000012;
+    }
+
+    .buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 12px 0;
+    }
+
+    button, .upload {
+      border: none;
+      border-radius: 7px;
+      padding: 11px 15px;
+      cursor: pointer;
+      background: #087e8b;
+      color: white;
+      font-size: 14px;
+    }
+
+    button:hover, .upload:hover { background: #075b68; }
+
+    .secondary { background: #426477; }
+    .danger { background: #b94242; }
+
+    #map {
+      height: 480px;
+      width: 100%;
+      border-radius: 10px;
+      z-index: 1;
+    }
+
+    .coordinates {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+    }
+
+    .coordinate-card {
+      background: #eaf3f5;
+      padding: 12px;
+      border-radius: 8px;
+    }
+
+    .coordinate-card strong {
+      display: block;
+      margin-top: 6px;
+    }
+
+    input {
+      padding: 10px;
+      border: 1px solid #ccd5dc;
+      border-radius: 6px;
+      width: 100%;
+      margin: 5px 0 10px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 650px;
+    }
+
+    th, td {
+      padding: 10px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+      font-size: 13px;
+    }
+
+    th { background: #eaf3f5; }
+
+    .table-wrap { overflow-x: auto; }
+
+    #status {
+      color: #087e8b;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+
+    footer {
+      text-align: center;
+      padding: 20px;
+      color: #64748b;
+      font-size: 13px;
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <h1>RELEVÉ DE POINTS GPS</h1>
+  <p>Collecte et gestion des coordonnées géographiques</p>
+</header>
+
+<main>
+
+  <section class="panel">
+    <h2>Carte de localisation</h2>
+    <p>Cliquez sur la carte pour ajouter un point ou utilisez votre GPS.</p>
+
+    <div class="buttons">
+      <button onclick="getGPS()">📍 Ma position GPS</button>
+      <button class="secondary" onclick="map.setView([16.032, -16.510], 14)">
+        Saint-Louis
+      </button>
+      <button class="secondary" onclick="exportGeoJSON()">
+        Exporter GeoJSON
+      </button>
+      <label class="upload">
+        Importer GeoJSON
+        <input type="file" id="fileInput" accept=".geojson,.json,application/geo+json,application/json" hidden onchange="importGeoJSON(event)">
+      </label>
+    </div>
+
+    <div id="map"></div>
+    <p id="status">Prêt pour le relevé GPS.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Coordonnées du dernier point</h2>
+    <div class="coordinates">
+      <div class="coordinate-card">
+        Latitude
+        <strong id="latitude">--</strong>
+      </div>
+      <div class="coordinate-card">
+        Longitude
+        <strong id="longitude">--</strong>
+      </div>
+      <div class="coordinate-card">
+        Nombre de points
+        <strong id="count">0</strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Informations du point</h2>
+    <div class="form-grid">
+      <div>
+        <label for="pointName">Nom du point</label>
+        <input id="pointName" placeholder="Ex : Point GPS 01">
+      </div>
+      <div>
+        <label for="description">Description</label>
+        <input id="description" placeholder="Ex : Limite du rivage">
+      </div>
+    </div>
+    <button onclick="savePoint()">Enregistrer le point</button>
+  </section>
+
+  <section class="panel">
+    <h2>Points enregistrés</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>N°</th>
+            <th>Nom</th>
+            <th>Latitude</th>
+            <th>Longitude</th>
+            <th>Description</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="pointsTable"></tbody>
+      </table>
+    </div>
+    <div class="buttons">
+      <button class="danger" onclick="clearPoints()">Supprimer tous les points</button>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Application de relevé de points GPS – Données géographiques GeoJSON
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+  const map = L.map('map').setView([16.032, -16.510], 13);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors',
+    maxZoom: 19
+  }).addTo(map);
+
+  let points = [];
+  let temporaryMarker = null;
+  let selectedCoordinates = null;
+  let markers = [];
+
+  function updateCoordinates(lat, lng) {
+    selectedCoordinates = { lat, lng };
+    document.getElementById('latitude').textContent = lat.toFixed(7);
+    document.getElementById('longitude').textContent = lng.toFixed(7);
+    document.getElementById('pointName').value =
+      'Point GPS ' + String(points.length + 1).padStart(2, '0');
+
+    if (temporaryMarker) map.removeLayer(temporaryMarker);
+
+    temporaryMarker = L.marker([lat, lng]).addTo(map)
+      .bindPopup('Nouveau point à enregistrer').openPopup();
+  }
+
+  map.on('click', function(e) {
+    updateCoordinates(e.latlng.lat, e.latlng.lng);
+    document.getElementById('status').textContent =
+      'Position sélectionnée sur la carte.';
+  });
+
+  function getGPS() {
+    if (!navigator.geolocation) {
+      alert('La géolocalisation n’est pas disponible.');
+      return;
+    }
+
+    document.getElementById('status').textContent =
+      'Recherche de votre position GPS...';
+
+    navigator.geolocation.getCurrentPosition(
+      function(position) {
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+
+        map.setView([lat, lng], 18);
+        updateCoordinates(lat, lng);
+
+        document.getElementById('status').textContent =
+          'Position GPS récupérée avec succès.';
+      },
+      function(error) {
+        document.getElementById('status').textContent =
+          'Impossible de récupérer la position GPS.';
+        alert('Vérifiez les autorisations GPS et votre connexion.');
+      },
+      { enableHighAccuracy: true, timeout: 20000 }
+    );
+  }
+
+  function savePoint() {
+    if (!selectedCoordinates) {
+      alert('Sélectionnez d’abord une position sur la carte ou avec le GPS.');
+      return;
+    }
+
+    const name = document.getElementById('pointName').value.trim();
+    const description = document.getElementById('description').value.trim();
+
+    if (!name) {
+      alert('Donnez un nom au point.');
+      return;
+    }
+
+    const point = {
+      id: Date.now(),
+      name,
+      description,
+      lat: selectedCoordinates.lat,
+      lng: selectedCoordinates.lng
+    };
+
+    points.push(point);
+    renderPoints();
+
+    if (temporaryMarker) {
+      map.removeLayer(temporaryMarker);
+      temporaryMarker = null;
+    }
+
+    selectedCoordinates = null;
+    document.getElementById('latitude').textContent = '--';
+    document.getElementById('longitude').textContent = '--';
+    document.getElementById('description').value = '';
+
+    document.getElementById('status').textContent =
+      'Point enregistré avec succès.';
+  }
+
+  function renderPoints() {
+    markers.forEach(marker => map.removeLayer(marker));
+    markers = [];
+
+    const table = document.getElementById('pointsTable');
+    table.innerHTML = '';
+
+    points.forEach((point, index) => {
+      const marker = L.marker([point.lat, point.lng]).addTo(map)
+        .bindPopup('<b>' + escapeHTML(point.name) + '</b><br>' +
+          escapeHTML(point.description));
+
+      markers.push(marker);
+
+      const row = document.createElement('tr');
+      const values = [
+        index + 1,
+        point.name,
+        point.lat.toFixed(7),
+        point.lng.toFixed(7),
+        point.description
+      ];
+
+      values.forEach(value => {
+        const cell = document.createElement('td');
+        cell.textContent = value;
+        row.appendChild(cell);
+      });
+
+      const action = document.createElement('td');
+      const btn = document.createElement('button');
+      btn.className = 'danger';
+      btn.textContent = 'Supprimer';
+      btn.onclick = () => deletePoint(point.id);
+      action.appendChild(btn);
+      row.appendChild(action);
+      table.appendChild(row);
+    });
+
+    document.getElementById('count').textContent = points.length;
+  }
+
+  function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, char => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[char]);
+  }
+
+  function deletePoint(id) {
+    points = points.filter(point => point.id !== id);
+    renderPoints();
+  }
+
+  function clearPoints() {
+    if (!confirm('Voulez-vous vraiment supprimer tous les points ?')) return;
+    points = [];
+    renderPoints();
+
+    if (temporaryMarker) map.removeLayer(temporaryMarker);
+    temporaryMarker = null;
+    selectedCoordinates = null;
+
+    document.getElementById('latitude').textContent = '--';
+    document.getElementById('longitude').textContent = '--';
+    document.getElementById('status').textContent =
+      'Tous les points ont été supprimés.';
+  }
+
+  function exportGeoJSON() {
+    if (points.length === 0) {
+      alert('Aucun point à exporter.');
+      return;
+    }
+
+    const geojson = {
+      type: 'FeatureCollection',
+      features: points.map(point => ({
+        type: 'Feature',
+        geometry: {
+          type: 'Point',
+          coordinates: [point.lng, point.lat]
+        },
+        properties: {
+          id: point.id,
+          nom: point.name,
+          description: point.description
+        }
+      }))
+    };
+
+    const blob = new Blob(
+      [JSON.stringify(geojson, null, 2)],
+      { type: 'application/geo+json' }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'releve_points_gps.geojson';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importGeoJSON(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onload = function(e) {
+      try {
+        const data = JSON.parse(e.target.result);
+
+        if (!data || !['FeatureCollection', 'Feature'].includes(data.type)) {
+          throw new Error('Format GeoJSON invalide.');
+        }
+
+        const features = data.type === 'FeatureCollection'
+          ? data.features : [data];
+
+        let imported = 0;
+
+        features.forEach(feature => {
+          if (!feature.geometry || feature.geometry.type !== 'Point') return;
+
+          const coordinates = feature.geometry.coordinates;
+          if (!Array.isArray(coordinates) ||
+              !Number.isFinite(coordinates[0]) ||
+              !Number.isFinite(coordinates[1]) ||
+              Math.abs(coordinates[0]) > 180 ||
+              Math.abs(coordinates[1]) > 90) return;
+
+          points.push({
+            id: Date.now() + imported,
+            name: feature.properties?.nom || 'Point importé',
+            description: feature.properties?.description || '',
+            lng: coordinates[0],
+            lat: coordinates[1]
+          });
+
+          imported++;
+        });
+
+        renderPoints();
+        if (points.length) {
+          map.fitBounds(L.featureGroup(markers).getBounds().pad(0.15));
+        }
+
+        document.getElementById('status').textContent =
+          imported + ' point(s) importé(s).';
+      } catch (error) {
+        alert('Erreur lors de la lecture du fichier GeoJSON.');
+      }
+
+      event.target.value = '';
+    };
+
+    reader.readAsText(file);
+  }
+</script>
+
+</body>
+</html>
